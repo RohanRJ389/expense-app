@@ -1,7 +1,11 @@
 "use client";
 
 import useSWR from "swr";
-import type { ManualTransactionInput, TransactionCorrectionInput, TransactionListQuery } from "@costiq/shared";
+import type {
+  ManualTransactionInput,
+  TransactionCorrectionInput,
+  TransactionListQuery,
+} from "@costiq/shared";
 import { useApiClient } from "@/lib/api";
 import {
   correctTransaction,

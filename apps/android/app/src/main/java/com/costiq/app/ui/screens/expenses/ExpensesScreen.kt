@@ -3,10 +3,10 @@ package com.costiq.app.ui.screens.expenses
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,17 +19,26 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +59,11 @@ import com.costiq.app.ui.theme.Paper
 import com.costiq.app.ui.theme.TextBody
 import com.costiq.app.ui.theme.Vermilion
 import com.costiq.app.util.formatINR
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun ExpensesScreen(onOpenTransaction: (String) -> Unit) {
@@ -71,6 +85,12 @@ fun ExpensesScreen(onOpenTransaction: (String) -> Unit) {
 
 @Composable
 private fun TopSection(state: ExpensesUiState, viewModel: ExpensesViewModel) {
+    var showMoreFilters by remember { mutableStateOf(false) }
+    var showRangeDialog by remember { mutableStateOf(false) }
+    // Category / source are tucked behind the filter icon to keep the header short,
+    // but never hidden while one of them is actually narrowing the list.
+    val moreVisible = showMoreFilters || state.categoryId != null || state.source != SourceFilter.ALL
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -79,7 +99,26 @@ private fun TopSection(state: ExpensesUiState, viewModel: ExpensesViewModel) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Expenses", style = MaterialTheme.typography.titleLarge, color = Ink, modifier = Modifier.weight(1f))
-            Icon(iconFor("sliders-horizontal"), contentDescription = "Filters", tint = CostiqTheme.extendedColors.textMuted)
+            if (state.hasActiveFilters) {
+                Text(
+                    "Clear",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Danger,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(onClick = viewModel::clearFilters)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+            Icon(
+                iconFor("sliders-horizontal"),
+                contentDescription = "More filters",
+                tint = if (moreVisible) Danger else CostiqTheme.extendedColors.textMuted,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable { showMoreFilters = !showMoreFilters }
+                    .padding(6.dp),
+            )
         }
         Spacer(Modifier.height(13.dp))
         Row(
@@ -110,23 +149,123 @@ private fun TopSection(state: ExpensesUiState, viewModel: ExpensesViewModel) {
                 )
             }
         }
+
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            SourceFilter.entries.forEach { filter ->
-                val selected = state.source == filter
-                Text(
-                    filter.label,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (selected) Danger else CostiqTheme.extendedColors.textBody,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(if (selected) DangerBg else Paper)
-                        .border(1.dp, if (selected) DangerBorder else CostiqTheme.extendedColors.borderMedium, RoundedCornerShape(999.dp))
-                        .clickable { viewModel.onSourceChange(filter) }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                )
+        FilterRow {
+            TypeFilter.entries.forEach { filter ->
+                FilterPill(filter.label, selected = state.type == filter) { viewModel.onTypeChange(filter) }
             }
         }
+
+        Spacer(Modifier.height(8.dp))
+        FilterRow {
+            RangePreset.entries.forEach { preset ->
+                val label = if (preset == RangePreset.CUSTOM) customLabel(state.customRange) else preset.label
+                FilterPill(label, selected = state.preset == preset) {
+                    if (preset == RangePreset.CUSTOM) showRangeDialog = true else viewModel.onPresetChange(preset)
+                }
+            }
+        }
+
+        if (moreVisible) {
+            Spacer(Modifier.height(8.dp))
+            FilterRow {
+                SourceFilter.entries.forEach { filter ->
+                    FilterPill(filter.label, selected = state.source == filter) { viewModel.onSourceChange(filter) }
+                }
+            }
+            if (state.categories.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                FilterRow {
+                    FilterPill("All categories", selected = state.categoryId == null) { viewModel.onCategoryChange(null) }
+                    state.categories.forEach { category ->
+                        FilterPill(category.name, selected = state.categoryId == category.id) {
+                            viewModel.onCategoryChange(category.id)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showRangeDialog) {
+        CustomRangeDialog(
+            initial = state.customRange,
+            onDismiss = { showRangeDialog = false },
+            onConfirm = { range ->
+                showRangeDialog = false
+                viewModel.onCustomRange(range)
+            },
+        )
+    }
+}
+
+/** One horizontally-scrollable row of pills, so long labels never wrap or squash the header. */
+@Composable
+private fun FilterRow(content: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        label,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (selected) Danger else CostiqTheme.extendedColors.textBody,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (selected) DangerBg else Paper)
+            .border(1.dp, if (selected) DangerBorder else CostiqTheme.extendedColors.borderMedium, RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+    )
+}
+
+private val pillDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd MMM", Locale("en", "IN"))
+
+private fun customLabel(range: DateRange): String {
+    val from = range.from ?: return RangePreset.CUSTOM.label
+    val to = range.to ?: from
+    return if (from == to) from.format(pillDateFormat) else "${from.format(pillDateFormat)} – ${to.format(pillDateFormat)}"
+}
+
+// DatePicker state is UTC-midnight millis, so convert with UTC (not the device zone) or the day shifts.
+private fun LocalDate.toUtcMillis(): Long = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+private fun Long.toUtcDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CustomRangeDialog(initial: DateRange, onDismiss: () -> Unit, onConfirm: (DateRange) -> Unit) {
+    val pickerState = rememberDateRangePickerState(
+        initialSelectedStartDateMillis = initial.from?.toUtcMillis(),
+        initialSelectedEndDateMillis = initial.to?.toUtcMillis(),
+    )
+    val start = pickerState.selectedStartDateMillis
+    val end = pickerState.selectedEndDateMillis
+    val buttonColors = ButtonDefaults.textButtonColors(contentColor = Vermilion)
+
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                enabled = start != null,
+                colors = buttonColors,
+                onClick = {
+                    // Only one day tapped → treat it as a single-day range.
+                    if (start != null) onConfirm(DateRange(start.toUtcDate(), (end ?: start).toUtcDate()))
+                },
+            ) { Text("Apply") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, colors = buttonColors) { Text("Cancel") } },
+    ) {
+        DateRangePicker(state = pickerState, modifier = Modifier.height(500.dp))
     }
 }
 

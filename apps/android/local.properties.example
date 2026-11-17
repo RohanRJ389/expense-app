@@ -21,3 +21,14 @@ API_BASE_URL=http://10.0.2.2:8787
 # Emulator against `pnpm --filter web dev` on the host:
 WEB_BASE_URL=http://10.0.2.2:3003
 # Release builds use WEB_BASE_URL_RELEASE (default https://expense-app-web-woad.vercel.app).
+
+# Google Sign-In (Credential Manager → Supabase ID token).
+# Must be the *Web* OAuth client ID from the same Google Cloud project that
+# backs Supabase Auth → Providers → Google (Client ID / Client Secret there).
+# Separately, create an *Android* OAuth client in that project with:
+#   package name: com.costiq.app
+#   SHA-1: from your debug keystore (`keytool -list -v -keystore ~/.android/debug.keystore`)
+#          and/or the release keystore used in RELEASE_STORE_FILE.
+# Without the Android client + SHA-1, Credential Manager returns
+# NoCredentialException / provider configuration errors.
+GOOGLE_WEB_CLIENT_ID=

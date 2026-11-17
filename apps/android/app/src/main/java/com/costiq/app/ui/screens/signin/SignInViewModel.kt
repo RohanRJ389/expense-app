@@ -5,8 +5,10 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.costiq.app.data.auth.SupabaseAuthManager
+import com.costiq.app.data.auth.googleSignInErrorMessage
 import com.costiq.app.data.auth.requestGoogleIdToken
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,13 +49,14 @@ class SignInViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 authManager.signInWithEmail(state.email.trim(), state.password)
-                // No further action needed here — RootViewModel observes
-                // SupabaseAuthManager.sessionStatus and swaps the root
-                // composable to onboarding/main automatically once this
-                // resolves to Authenticated.
+                // RootViewModel observes sessionStatus and swaps to onboarding/main.
                 _uiState.update { it.copy(isLoading = false) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, error = "Couldn't sign in. Check your email and password.") }
+                _uiState.update {
+                    it.copy(isLoading = false, error = "Couldn't sign in. Check your email and password.")
+                }
             }
         }
     }
@@ -67,8 +70,12 @@ class SignInViewModel @Inject constructor(
                 _uiState.update { it.copy(isGoogleLoading = false) }
             } catch (e: GetCredentialCancellationException) {
                 _uiState.update { it.copy(isGoogleLoading = false) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _uiState.update { it.copy(isGoogleLoading = false, error = "Couldn't sign in with Google.") }
+                _uiState.update {
+                    it.copy(isGoogleLoading = false, error = googleSignInErrorMessage(e).ifBlank { null })
+                }
             }
         }
     }

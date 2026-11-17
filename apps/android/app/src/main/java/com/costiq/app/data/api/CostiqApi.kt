@@ -12,6 +12,7 @@ import com.costiq.app.data.api.dto.ReviewListResponse
 import com.costiq.app.data.api.dto.SmsIngestInput
 import com.costiq.app.data.api.dto.SmsIngestResponse
 import com.costiq.app.data.api.dto.Transaction
+import com.costiq.app.data.api.dto.TransactionBreakdownResponse
 import com.costiq.app.data.api.dto.TransactionCorrectionInput
 import com.costiq.app.data.api.dto.TransactionCorrectionListResponse
 import com.costiq.app.data.api.dto.TransactionListResponse
@@ -46,7 +47,25 @@ interface CostiqApi {
         @Query("merchant") merchant: String? = null,
         @Query("source") source: String? = null,
         @Query("q") query: String? = null,
+        @Query("type") type: String? = null,
+        // Inclusive IST calendar dates, YYYY-MM-DD.
+        @Query("from") from: String? = null,
+        @Query("to") to: String? = null,
     ): TransactionListResponse
+
+    // Same filters as the list (minus paging) so the numbers always describe the listed rows.
+    @GET("/api/transactions/breakdown")
+    suspend fun getTransactionBreakdown(
+        @Query("month") month: String? = null,
+        @Query("category_id") categoryId: String? = null,
+        @Query("bank") bank: String? = null,
+        @Query("merchant") merchant: String? = null,
+        @Query("source") source: String? = null,
+        @Query("q") query: String? = null,
+        @Query("type") type: String? = null,
+        @Query("from") from: String? = null,
+        @Query("to") to: String? = null,
+    ): TransactionBreakdownResponse
 
     @POST("/api/transactions/manual")
     suspend fun createManualTransaction(@Body body: ManualTransactionInput): Transaction

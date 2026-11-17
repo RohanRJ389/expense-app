@@ -4,6 +4,7 @@ import com.costiq.app.data.api.CostiqApi
 import com.costiq.app.data.api.apiCall
 import com.costiq.app.data.api.dto.ManualTransactionInput
 import com.costiq.app.data.api.dto.Transaction
+import com.costiq.app.data.api.dto.TransactionBreakdownResponse
 import com.costiq.app.data.api.dto.TransactionCorrectionInput
 import com.costiq.app.data.api.dto.TransactionCorrectionListResponse
 import com.costiq.app.data.api.dto.TransactionListResponse
@@ -26,8 +27,32 @@ class TransactionsRepository @Inject constructor(
         merchant: String? = null,
         source: String? = null,
         query: String? = null,
+        type: String? = null,
+        from: String? = null,
+        to: String? = null,
     ): TransactionListResponse = apiCall(json) {
-        api.listTransactions(page, limit, month, categoryId, bank, merchant, source, query)
+        api.listTransactions(page, limit, month, categoryId, bank, merchant, source, query, type, from, to)
+    }
+
+    suspend fun breakdown(
+        categoryId: String? = null,
+        source: String? = null,
+        query: String? = null,
+        type: String? = null,
+        from: String? = null,
+        to: String? = null,
+    ): TransactionBreakdownResponse = apiCall(json) {
+        api.getTransactionBreakdown(
+            month = null,
+            categoryId = categoryId,
+            bank = null,
+            merchant = null,
+            source = source,
+            query = query,
+            type = type,
+            from = from,
+            to = to,
+        )
     }
 
     suspend fun createManual(input: ManualTransactionInput): Transaction =

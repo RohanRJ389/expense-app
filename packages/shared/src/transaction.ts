@@ -93,15 +93,45 @@ export interface TransactionCorrection {
   corrected_at: string;
 }
 
-export const transactionListQuerySchema = paginationQuerySchema.extend({
+const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+// Filters shared by the list and the breakdown endpoints, so the numbers in
+// the breakdown always describe exactly the rows the list is showing.
+export const transactionFilterSchema = z.object({
   month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+  // Inclusive IST calendar dates (YYYY-MM-DD).
+  from: isoDateSchema.optional(),
+  to: isoDateSchema.optional(),
+  type: transactionTypeSchema.optional(),
   category_id: z.string().uuid().optional(),
   bank: z.string().optional(),
   merchant: z.string().optional(),
   source: transactionSourceSchema.optional(),
   q: z.string().optional(),
 });
+export type TransactionFilter = z.infer<typeof transactionFilterSchema>;
+
+export const transactionListQuerySchema = paginationQuerySchema.merge(transactionFilterSchema);
 export type TransactionListQuery = z.infer<typeof transactionListQuerySchema>;
+
+export interface TransactionBreakdownItem {
+  category_id: string | null;
+  category_name: string;
+  amount: number;
+  count: number;
+  percent: number;
+}
+
+export interface TransactionBreakdownResponse {
+  count: number;
+  total_debit: number;
+  total_credit: number;
+  // Which side the category/merchant lists are built from: the selected type,
+  // or debit when no type is selected.
+  basis: TransactionType;
+  categories: TransactionBreakdownItem[];
+  top_merchants: { merchant: string; amount: number; count: number }[];
+}
 
 export interface TransactionListResponse {
   transactions: Transaction[];

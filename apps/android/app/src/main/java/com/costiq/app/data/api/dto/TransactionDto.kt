@@ -80,6 +80,34 @@ data class TransactionListResponse(
     val limit: Int,
 )
 
+/** GET /api/transactions/breakdown — totals + category/merchant split for the same filters as the list. */
+@Serializable
+data class TransactionBreakdownItem(
+    @SerialName("category_id") val categoryId: String? = null,
+    @SerialName("category_name") val categoryName: String,
+    val amount: Double,
+    val count: Int,
+    val percent: Double,
+)
+
+@Serializable
+data class TransactionBreakdownMerchant(
+    val merchant: String,
+    val amount: Double,
+    val count: Int,
+)
+
+@Serializable
+data class TransactionBreakdownResponse(
+    val count: Int,
+    @SerialName("total_debit") val totalDebit: Double,
+    @SerialName("total_credit") val totalCredit: Double,
+    /** Side the category/merchant lists are built from: the selected type, or "debit" when none. */
+    val basis: TransactionType,
+    val categories: List<TransactionBreakdownItem>,
+    @SerialName("top_merchants") val topMerchants: List<TransactionBreakdownMerchant>,
+)
+
 @Serializable
 data class TransactionCorrection(
     val id: String,

@@ -1,8 +1,10 @@
 import type {
   ManualTransactionInput,
   Transaction,
+  TransactionBreakdownResponse,
   TransactionCorrectionInput,
   TransactionCorrectionListResponse,
+  TransactionFilter,
   TransactionListQuery,
   TransactionListResponse,
 } from "@costiq/shared";
@@ -10,18 +12,35 @@ import type { ApiClient } from "@/lib/api";
 
 export const TRANSACTIONS_PATH = "/api/transactions";
 
-export function transactionsKey(query: Partial<TransactionListQuery> = {}): string {
+const FILTER_KEYS = ["month", "from", "to", "type", "category_id", "bank", "merchant", "source", "q"] as const;
+
+function filterParams(filter: Partial<TransactionFilter>): URLSearchParams {
   const params = new URLSearchParams();
+  for (const key of FILTER_KEYS) {
+    const value = filter[key];
+    if (value) params.set(key, value);
+  }
+  return params;
+}
+
+export function transactionsKey(query: Partial<TransactionListQuery> = {}): string {
+  const params = filterParams(query);
   if (query.page) params.set("page", String(query.page));
   if (query.limit) params.set("limit", String(query.limit));
-  if (query.month) params.set("month", query.month);
-  if (query.category_id) params.set("category_id", query.category_id);
-  if (query.bank) params.set("bank", query.bank);
-  if (query.merchant) params.set("merchant", query.merchant);
-  if (query.source) params.set("source", query.source);
-  if (query.q) params.set("q", query.q);
   const qs = params.toString();
   return qs ? `${TRANSACTIONS_PATH}?${qs}` : TRANSACTIONS_PATH;
+}
+
+export function transactionBreakdownKey(filter: Partial<TransactionFilter> = {}): string {
+  const qs = filterParams(filter).toString();
+  return qs ? `${TRANSACTIONS_PATH}/breakdown?${qs}` : `${TRANSACTIONS_PATH}/breakdown`;
+}
+
+export function getTransactionBreakdown(
+  api: ApiClient,
+  filter: Partial<TransactionFilter> = {}
+): Promise<TransactionBreakdownResponse> {
+  return api.get<TransactionBreakdownResponse>(transactionBreakdownKey(filter));
 }
 
 export function transactionKey(id: string): string {

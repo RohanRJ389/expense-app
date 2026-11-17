@@ -3,6 +3,7 @@ import {
   manualTransactionInputSchema,
   transactionCorrectionInputSchema,
   transactionCorrectionListQuerySchema,
+  transactionFilterSchema,
   transactionListQuerySchema,
 } from "@costiq/shared";
 import type { Env } from "../env";
@@ -11,6 +12,7 @@ import {
   correctTransaction,
   createManualTransaction,
   getTransaction,
+  getTransactionBreakdown,
   getTransactionCorrections,
   listTransactions,
   softDeleteTransaction,
@@ -24,6 +26,15 @@ transactionsRoute.get("/", async (c) => {
 
   const db = serviceClient(c.env);
   return listTransactions(db, c.get("userId"), parsed.data).then((result) => c.json(result));
+});
+
+// Registered before "/:id" so "breakdown" is not read as a transaction id.
+transactionsRoute.get("/breakdown", async (c) => {
+  const parsed = transactionFilterSchema.safeParse(Object.fromEntries(new URL(c.req.url).searchParams));
+  if (!parsed.success) return c.json({ error: "invalid_query", details: parsed.error.flatten() }, 400);
+
+  const db = serviceClient(c.env);
+  return getTransactionBreakdown(db, c.get("userId"), parsed.data).then((result) => c.json(result));
 });
 
 transactionsRoute.post("/manual", async (c) =>
